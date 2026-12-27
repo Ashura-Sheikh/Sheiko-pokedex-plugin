@@ -3,6 +3,7 @@
 // release), otherwise a coloured placeholder badge with the initial.
 
 import { Species, Tier } from '../species';
+import { speciesName, t, tierLabel as localizedTierLabel, typeName } from '../i18n';
 
 /** dex → image URL (blob:) for the downloaded sprites. Empty until they're loaded. */
 let sprites: ReadonlyMap<number, string> = new Map();
@@ -48,7 +49,7 @@ export function dexLabel(dex: number): string {
 }
 
 export function tierLabel(tier: Tier): string {
-	return tier.charAt(0).toUpperCase() + tier.slice(1);
+	return localizedTierLabel(tier);
 }
 
 export function titleCase(s: string): string {
@@ -64,7 +65,7 @@ export function renderBadge(parent: HTMLElement, species: Species, seen: boolean
 		badge.addClass('has-sprite');
 		const img = badge.createEl('img', { cls: 'sheiko-pokedex-sprite' });
 		img.src = sprite;
-		img.alt = seen ? species.name : 'Unknown Pokémon';
+		img.alt = seen ? speciesName(species) : t('Unknown Pokémon');
 		img.draggable = false;
 		if (seen) badge.addClass(`tier-${species.tier}`);
 		else badge.addClass('is-unseen');
@@ -80,7 +81,7 @@ export function renderBadge(parent: HTMLElement, species: Species, seen: boolean
 	const c2 = second ? typeColour(second) : c1;
 	badge.style.setProperty('--sheiko-pokedex-c1', c1);
 	badge.style.setProperty('--sheiko-pokedex-c2', c2);
-	badge.setText(species.name.charAt(0));
+	badge.setText(speciesName(species).charAt(0));
 	badge.addClass(`tier-${species.tier}`);
 	return badge;
 }
@@ -88,7 +89,7 @@ export function renderBadge(parent: HTMLElement, species: Species, seen: boolean
 export function renderTypes(parent: HTMLElement, species: Species): void {
 	const row = parent.createDiv({ cls: 'sheiko-pokedex-types' });
 	for (const t of species.types) {
-		const chip = row.createSpan({ cls: 'sheiko-pokedex-type', text: titleCase(t) });
+		const chip = row.createSpan({ cls: 'sheiko-pokedex-type', text: typeName(t) });
 		chip.style.setProperty('--sheiko-pokedex-type', typeColour(t));
 	}
 }

@@ -12,6 +12,7 @@
 // already on disk plus the new ones, so one bucket's download never removes another's.
 
 import { ALL_SPECIES } from './gens';
+import { t } from './i18n';
 
 export interface SpriteBucket {
 	id: 'gen1' | 'gen2-4' | 'gen5-6';
@@ -56,15 +57,15 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 /** Why these bytes aren't an acceptable sprite, or null if they are: a PNG, 96×96, under 64 KB. */
 export function checkSprite(bytes: Uint8Array): string | null {
-	if (bytes.length > MAX_SPRITE_BYTES) return `${bytes.length} bytes is over the ${MAX_SPRITE_BYTES} limit`;
-	if (bytes.length < 24) return 'not a PNG';
-	for (let i = 0; i < PNG_SIGNATURE.length; i++) if (bytes[i] !== PNG_SIGNATURE[i]) return 'not a PNG';
+	if (bytes.length > MAX_SPRITE_BYTES) return t('{bytes} bytes is over the {limit} limit', { bytes: bytes.length, limit: MAX_SPRITE_BYTES });
+	if (bytes.length < 24) return t('not a PNG');
+	for (let i = 0; i < PNG_SIGNATURE.length; i++) if (bytes[i] !== PNG_SIGNATURE[i]) return t('not a PNG');
 	// The first chunk must be IHDR, which holds width and height as big-endian 32-bit numbers.
-	if (String.fromCharCode(bytes[12] ?? 0, bytes[13] ?? 0, bytes[14] ?? 0, bytes[15] ?? 0) !== 'IHDR') return 'not a PNG';
+	if (String.fromCharCode(bytes[12] ?? 0, bytes[13] ?? 0, bytes[14] ?? 0, bytes[15] ?? 0) !== 'IHDR') return t('not a PNG');
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const w = view.getUint32(16);
 	const h = view.getUint32(20);
-	if (w !== SPRITE_SIZE || h !== SPRITE_SIZE) return `${w}×${h}, expected ${SPRITE_SIZE}×${SPRITE_SIZE}`;
+	if (w !== SPRITE_SIZE || h !== SPRITE_SIZE) return t('{w}×{h}, expected {size}×{size}', { w, h, size: SPRITE_SIZE });
 	return null;
 }
 
@@ -87,15 +88,18 @@ export async function downloadSprites(deps: DownloadDeps, dexes: readonly number
 	const total = dexes.length;
 	for (let i = 0; i < total; i++) {
 		const dex = dexes[i]!;
-		if (deps.cancelled?.()) return { ok: false, error: 'Download stopped.' };
+		if (deps.cancelled?.()) return { ok: false, error: t('Download stopped.') };
 		let bytes: Uint8Array;
 		try {
 			bytes = new Uint8Array(await deps.fetchBytes(spriteUrl(dex)));
 		} catch (e) {
-			return { ok: false, error: `Couldn't reach the sprite source (#${dex}): ${e instanceof Error ? e.message : String(e)}` };
+			return {
+				ok: false,
+				error: t("Couldn't reach the sprite source (#{dex}): {error}", { dex, error: e instanceof Error ? e.message : String(e) }),
+			};
 		}
 		const problem = checkSprite(bytes);
-		if (problem) return { ok: false, error: `Sprite #${dex} failed the checks: ${problem}.` };
+		if (problem) return { ok: false, error: t('Sprite #{dex} failed the checks: {problem}.', { dex, problem }) };
 		sprites.set(dex, bytes);
 		deps.onProgress?.(i + 1, total);
 		if (i < total - 1) await deps.sleep(DOWNLOAD_PAUSE_MS);
@@ -178,39 +182,48 @@ export async function saveSpritesAtomically(fs: SpriteFs, dir: string, sprites: 
 export const SPRITES_INTRO =
 	'Optional pixel sprites for every Pokémon, in place of the coloured badges. Nothing is downloaded unless you press a Download button below.';
 
+/** The first line of the Sprites section, in the current interface language. */
+export function spritesIntro(): string {
+	return t(SPRITES_INTRO);
+}
+
 /** The rows shown above the Download buttons, so users know exactly what happens before they press one. */
 export function spriteInfo(dir: string): { name: string; desc: string }[] {
-	const buckets = releasedBuckets().map((b) => `${b.label}: ${bucketDexes(b).length}`).join(', ');
+	const buckets = releasedBuckets().map((b) => `${t(b.label)}: ${bucketDexes(b).length}`).join(', ');
 	const last = ALL_SPECIES.length;
 	return [
 		{
-			name: 'What you get',
-			desc: `Pixel sprites for each Pokémon, downloaded in groups (${buckets}): ${SPRITE_SIZE}×${SPRITE_SIZE} PNG files of about 1 KB each. Unseen Pokémon show as black silhouettes; locked ones show a lock.`,
+			name: t('What you get'),
+			desc: t(
+				'Pixel sprites for each Pokémon, downloaded in groups ({buckets}): {size}×{size} PNG files of about 1 KB each. Unseen Pokémon show as black silhouettes; locked ones show a lock.',
+				{ buckets, size: SPRITE_SIZE },
+			),
 		},
 		{
-			name: 'Where they come from',
-			desc:
-				"PokeAPI's sprite repository on GitHub (github.com/PokeAPI/sprites). " +
-				'Each download makes one request per sprite you don\'t have yet to raw.githubusercontent.com, one at a time with a short pause ' +
-				'(Gen 1 takes about 30 seconds). The plugin makes no other network requests.',
+			name: t('Where they come from'),
+			desc: t(
+				"PokeAPI's sprite repository on GitHub (github.com/PokeAPI/sprites). Each download makes one request per sprite you don't have yet to raw.githubusercontent.com, one at a time with a short pause (Gen 1 takes about 30 seconds). The plugin makes no other network requests.",
+			),
 		},
 		{
-			name: 'Checks',
-			desc:
-				`Each image must be a PNG, ${SPRITE_SIZE}×${SPRITE_SIZE} and under ${MAX_SPRITE_BYTES / 1024} KB. ` +
-				'A group is downloaded and checked in full before anything is saved. ' +
-				'If the source cannot be reached or any image fails a check, nothing is saved and the badges stay. ' +
-				'Saved sprites are checked again each time Obsidian starts.',
+			name: t('Checks'),
+			desc: t(
+				'Each image must be a PNG, {size}×{size} and under {kb} KB. A group is downloaded and checked in full before anything is saved. If the source cannot be reached or any image fails a check, nothing is saved and the badges stay. Saved sprites are checked again each time Obsidian starts.',
+				{ size: SPRITE_SIZE, kb: MAX_SPRITE_BYTES / 1024 },
+			),
 		},
 		{
-			name: 'Where they are saved',
-			desc: `${dir}, as 001.png to ${spriteFileName(last)}. The folder has its own .gitignore, so a vault kept in git won't commit them.`,
+			name: t('Where they are saved'),
+			desc: t("{dir}, as 001.png to {last}. The folder has its own .gitignore, so a vault kept in git won't commit them.", {
+				dir,
+				last: spriteFileName(last),
+			}),
 		},
 		{
-			name: 'Who owns them',
-			desc:
-				'The artwork belongs to Nintendo / Game Freak. It is not part of this plugin or its licence. ' +
-				'Keep it for your own use: do not commit, share or redistribute it.',
+			name: t('Who owns them'),
+			desc: t(
+				'The artwork belongs to Nintendo / Game Freak. It is not part of this plugin or its licence. Keep it for your own use: do not commit, share or redistribute it.',
+			),
 		},
 	];
 }

@@ -3,6 +3,7 @@ import { ALL_SPECIES } from '../gens';
 import { PokedexData } from '../store';
 import { START_LEVEL, speciesByDex } from '../progression';
 import { Species } from '../species';
+import { speciesName, t } from '../i18n';
 import { dexLabel } from './art';
 
 /** "Choose partner": search your caught Pokémon. */
@@ -13,7 +14,7 @@ export class PartnerSuggestModal extends FuzzySuggestModal<Species> {
 		private onPick: (dex: number) => void,
 	) {
 		super(app);
-		this.setPlaceholder('Choose a partner from your caught Pokémon');
+		this.setPlaceholder(t('Choose a partner from your caught Pokémon'));
 	}
 
 	getItems(): Species[] {
@@ -25,8 +26,8 @@ export class PartnerSuggestModal extends FuzzySuggestModal<Species> {
 
 	getItemText(s: Species): string {
 		const lv = this.data.mons[String(s.dex)]?.level ?? START_LEVEL;
-		const mark = this.data.partner === s.dex ? ' (partner)' : '';
-		return `${s.name} ${dexLabel(s.dex)} · Lv ${lv}${mark}`;
+		const mark = this.data.partner === s.dex ? t(' (partner)') : '';
+		return `${speciesName(s)} ${dexLabel(s.dex)} · ${t('Lv {level}', { level: lv })}${mark}`;
 	}
 
 	onChooseItem(s: Species): void {
@@ -52,7 +53,7 @@ export class SpeciesSuggestModal extends FuzzySuggestModal<Species> {
 	}
 
 	getItemText(s: Species): string {
-		return `${s.name} ${dexLabel(s.dex)}`;
+		return `${speciesName(s)} ${dexLabel(s.dex)}`;
 	}
 
 	onChooseItem(s: Species): void {

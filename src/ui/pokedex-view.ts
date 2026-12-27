@@ -11,8 +11,9 @@ import {
 import { PokedexData, formatCount, localDate } from '../store';
 import { Species, TIERS, Tier } from '../species';
 import { BrowseControls, SCOPES, SORT_KEYS, Scope, SortKey, allTypes, browse, defaultControls } from '../browse';
-import { START_LEVEL, STONE_LABELS, TRADE_ITEM_LABELS, currentMoves, evolutionHint, nextMove, speciesByDex, xpToNext } from '../progression';
-import { dexLabel, renderBadge, renderTypes, tierLabel, titleCase, typeColour } from './art';
+import { START_LEVEL, currentMoves, evolutionHint, nextMove, speciesByDex, xpToNext } from '../progression';
+import { currentLanguage, moveName, speciesName, stoneLabel, t, tradeItemLabel, typeName } from '../i18n';
+import { dexLabel, renderBadge, renderTypes, tierLabel, typeColour } from './art';
 import { renderXpBar } from './detail-modal';
 import { PartnerAnimator } from './partner-anim-ui';
 
@@ -37,7 +38,7 @@ export class PokedexView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return 'Pokedex';
+		return t('Pokedex');
 	}
 
 	getIcon(): string {
@@ -64,6 +65,8 @@ export class PokedexView extends ItemView {
 	private toolbarEl: HTMLElement | null = null;
 	private countEl: HTMLElement | null = null;
 	private resultsEl: HTMLElement | null = null;
+	/** Interface language the toolbar was built in; a language switch rebuilds it. */
+	private toolbarLanguage: string | null = null;
 
 	/**
 	 * Redraws the header and the grid. The toolbar is built once and left alone, so a
@@ -71,6 +74,16 @@ export class PokedexView extends ItemView {
 	 */
 	render(): void {
 		const el = this.contentEl;
+		const language = currentLanguage();
+		if (this.toolbarLanguage !== null && this.toolbarLanguage !== language) {
+			// Language changed while this view is open: rebuild the toolbar and header in the new language.
+			// Browse controls stay as they are.
+			this.headEl = null;
+			this.toolbarEl = null;
+			this.countEl = null;
+			this.resultsEl = null;
+		}
+		this.toolbarLanguage = language;
 		if (!this.headEl || !this.toolbarEl || !this.resultsEl || !el.contains(this.toolbarEl)) {
 			el.empty();
 			el.addClass('sheiko-pokedex-view');
@@ -89,8 +102,8 @@ export class PokedexView extends ItemView {
 	private buildToolbar(bar: HTMLElement): void {
 		const scopeGroup = bar.createDiv({ cls: 'sheiko-pokedex-scope' });
 		scopeGroup.setAttr('role', 'group');
-		scopeGroup.setAttr('aria-label', 'Show');
-		const labels: Record<Scope, string> = { all: 'All', caught: 'Caught', uncaught: 'Uncaught' };
+		scopeGroup.setAttr('aria-label', t('Show'));
+		const labels: Record<Scope, string> = { all: t('All'), caught: t('Caught'), uncaught: t('Uncaught') };
 		const buttons = new Map<Scope, HTMLButtonElement>();
 		const sync = () => {
 			for (const [s, b] of buttons) {
@@ -113,9 +126,9 @@ export class PokedexView extends ItemView {
 		const search = bar.createEl('input', {
 			cls: 'sheiko-pokedex-search',
 			type: 'search',
-			placeholder: 'Search caught by name, or #number',
+			placeholder: t('Search caught by name, or #number'),
 		});
-		search.setAttr('aria-label', 'Search caught Pokémon by name, or any Pokémon by number');
+		search.setAttr('aria-label', t('Search caught Pokémon by name, or any Pokémon by number'));
 		search.value = this.controls.search;
 		search.addEventListener('input', () => {
 			this.controls = { ...this.controls, search: search.value };
@@ -123,18 +136,18 @@ export class PokedexView extends ItemView {
 		});
 
 		// Type and rarity: with either on, only caught Pokémon that match are shown (#28).
-		const typeSelect = this.select(bar, 'Type', [
-			['', 'Any type'],
-			...allTypes().map((t): [string, string] => [t, titleCase(t)]),
+		const typeSelect = this.select(bar, t('Type'), [
+			['', t('Any type')],
+			...allTypes().map((ty): [string, string] => [ty, typeName(ty)]),
 		]);
 		typeSelect.value = this.controls.type ?? '';
 		typeSelect.addEventListener('change', () => {
 			this.controls = { ...this.controls, type: typeSelect.value || null };
 			this.renderResults();
 		});
-		const tierSelect = this.select(bar, 'Rarity', [
-			['', 'Any rarity'],
-			...TIERS.map((t): [string, string] => [t, tierLabel(t)]),
+		const tierSelect = this.select(bar, t('Rarity'), [
+			['', t('Any rarity')],
+			...TIERS.map((tier): [string, string] => [tier, tierLabel(tier)]),
 		]);
 		tierSelect.value = this.controls.tier ?? '';
 		tierSelect.addEventListener('change', () => {
@@ -145,7 +158,10 @@ export class PokedexView extends ItemView {
 
 		// Gen filter (2.0.0, #46). Locked Gens can be picked; their cards show locked.
 		const gens = Object.keys(GEN_RANGES).map(Number);
-		const genSelect = this.select(bar, 'Generation', [['', 'All Gens'], ...gens.map((g): [string, string] => [String(g), `Gen ${g}`])]);
+		const genSelect = this.select(bar, t('Generation'), [
+			['', t('All Gens')],
+			...gens.map((g): [string, string] => [String(g), t('Gen {gen}', { gen: g })]),
+		]);
 		genSelect.value = this.controls.gen === null ? '' : String(this.controls.gen);
 		genSelect.addEventListener('change', () => {
 			const g = Number(genSelect.value);
@@ -155,14 +171,14 @@ export class PokedexView extends ItemView {
 
 		// Sort (#29). In All, caught Pokémon come first in this order, then unseen in dex order.
 		const sortLabels: Record<SortKey, string> = {
-			number: 'Sort: Pokedex number',
-			name: 'Sort: name',
-			level: 'Sort: level (highest)',
-			catches: 'Sort: catches (most)',
-			newest: 'Sort: date added (newest)',
-			oldest: 'Sort: date added (oldest)',
+			number: t('Sort: Pokedex number'),
+			name: t('Sort: name'),
+			level: t('Sort: level (highest)'),
+			catches: t('Sort: catches (most)'),
+			newest: t('Sort: date added (newest)'),
+			oldest: t('Sort: date added (oldest)'),
 		};
-		const sortSelect = this.select(bar, 'Sort', SORT_KEYS.map((k): [string, string] => [k, sortLabels[k]]));
+		const sortSelect = this.select(bar, t('Sort'), SORT_KEYS.map((k): [string, string] => [k, sortLabels[k]]));
 		sortSelect.value = this.controls.sort;
 		sortSelect.addEventListener('change', () => {
 			const v = sortSelect.value;
@@ -171,8 +187,8 @@ export class PokedexView extends ItemView {
 		});
 
 		// Clear (#30): back to All, empty search, Any type, Any rarity, All Gens, Pokedex number.
-		const clear = bar.createEl('button', { text: 'Clear' });
-		clear.setAttr('aria-label', 'Clear search, filters and sort');
+		const clear = bar.createEl('button', { text: t('Clear') });
+		clear.setAttr('aria-label', t('Clear search, filters and sort'));
 		clear.addEventListener('click', () => this.setControls(defaultControls()));
 	}
 
@@ -192,16 +208,16 @@ export class PokedexView extends ItemView {
 
 		// The count is the number of cards shown. With a filter or name search on, only
 		// caught cards are shown, so it never counts unseen Pokémon by type or rarity.
-		this.countEl?.setText(`${result.cells.length} shown`);
+		this.countEl?.setText(t('{count} shown', { count: result.cells.length }));
 
 		if (result.state === 'nothing-caught') {
-			this.emptyState(el, "You haven't caught any Pokémon yet.", 'Show all Pokémon', () =>
+			this.emptyState(el, t("You haven't caught any Pokémon yet."), t('Show all Pokémon'), () =>
 				this.setControls({ ...this.controls, scope: 'all' }),
 			);
 			return;
 		}
 		if (result.state === 'no-results') {
-			this.emptyState(el, 'No Pokémon match these filters.', 'Clear filters', () => this.setControls(defaultControls()));
+			this.emptyState(el, t('No Pokémon match these filters.'), t('Clear filters'), () => this.setControls(defaultControls()));
 			return;
 		}
 		const grid = el.createDiv({ cls: 'sheiko-pokedex-grid' });
@@ -241,7 +257,7 @@ export class PokedexView extends ItemView {
 		const catchesToday = isToday ? data.daily.catches : 0;
 		const closesToday = isToday ? data.daily.closes : 0;
 
-		head.createEl('h2', { text: 'Pokedex' });
+		head.createEl('h2', { text: t('Pokedex') });
 
 		this.renderPartner(head, data);
 		this.renderUnlock(head, data);
@@ -252,18 +268,18 @@ export class PokedexView extends ItemView {
 			s.createDiv({ cls: 'sheiko-pokedex-stat-value', text: value });
 			s.createDiv({ cls: 'sheiko-pokedex-stat-label', text: label });
 		};
-		stat('Species caught', `${unlocked.filter((p) => caughtDex.has(p.dex)).length} / ${unlocked.length}`);
+		stat(t('Species caught'), `${unlocked.filter((p) => caughtDex.has(p.dex)).length} / ${unlocked.length}`);
 		// Per Gen (2.0.0): a locked Gen shows "Locked", not a count of its unseen species.
 		for (const [g, r] of Object.entries(GEN_RANGES)) {
 			const gen = Number(g);
 			const n = r.last - r.first + 1;
 			const got = unlocked.filter((p) => p.gen === gen && caughtDex.has(p.dex)).length;
-			stat(`Gen ${gen}`, gen <= data.unlockedGen ? `${got} / ${n}` : 'Locked');
+			stat(t('Gen {gen}', { gen }), gen <= data.unlockedGen ? `${got} / ${n}` : t('Locked'));
 		}
-		stat('Total catches', String(total));
-		stat('Catches today', `${catchesToday} / ${data.settings.dailyCap}`);
-		stat('Closes today', formatCount(closesToday));
-		stat('Toward next catch', formatCount(data.progress.closes));
+		stat(t('Total catches'), String(total));
+		stat(t('Catches today'), `${catchesToday} / ${data.settings.dailyCap}`);
+		stat(t('Closes today'), formatCount(closesToday));
+		stat(t('Toward next catch'), formatCount(data.progress.closes));
 		for (const t of TIERS) {
 			const all = unlocked.filter((p) => p.tier === t);
 			stat(tierLabel(t), `${all.filter((p) => caughtDex.has(p.dex)).length} / ${all.length}`);
@@ -272,14 +288,14 @@ export class PokedexView extends ItemView {
 		// Stones and Trade Items of the unlocked Gens only (2.0.0).
 		const stones = head.createDiv({ cls: 'sheiko-pokedex-stones' });
 		for (const k of stonesUpTo(data.unlockedGen)) {
-			const chip = stones.createSpan({ cls: `sheiko-pokedex-stone stone-${k}`, text: `${STONE_LABELS[k]} × ${data.stones[k]}` });
+			const chip = stones.createSpan({ cls: `sheiko-pokedex-stone stone-${k}`, text: `${stoneLabel(k)} × ${data.stones[k]}` });
 			if (data.stones[k] === 0) chip.addClass('is-empty');
 		}
 		const items = tradeItemsUpTo(data.unlockedGen);
 		if (items.length) {
 			const row = head.createDiv({ cls: 'sheiko-pokedex-stones sheiko-pokedex-items' });
 			for (const k of items) {
-				const chip = row.createSpan({ cls: 'sheiko-pokedex-stone sheiko-pokedex-item', text: `${TRADE_ITEM_LABELS[k]} × ${data.tradeItems[k]}` });
+				const chip = row.createSpan({ cls: 'sheiko-pokedex-stone sheiko-pokedex-item', text: `${tradeItemLabel(k)} × ${data.tradeItems[k]}` });
 				if (data.tradeItems[k] === 0) chip.addClass('is-empty');
 			}
 		}
@@ -292,12 +308,17 @@ export class PokedexView extends ItemView {
 		const box = parent.createDiv({ cls: 'sheiko-pokedex-unlock' });
 		const title = box.createDiv({ cls: 'sheiko-pokedex-unlock-title' });
 		setIcon(title.createSpan({ cls: 'sheiko-pokedex-unlock-icon' }), 'lock');
-		title.createSpan({ text: `Unlock Gen ${p.next}` });
+		title.createSpan({ text: t('Unlock Gen {gen}', { gen: p.next }) });
 		const c = Math.min(p.catches, UNLOCK_CATCHES);
 		const l = Math.min(p.levels, UNLOCK_LEVELS);
 		box.createDiv({
 			cls: 'sheiko-pokedex-unlock-progress',
-			text: `Catch ${UNLOCK_CATCHES} Pokémon (${c}/${UNLOCK_CATCHES}) and level one up by ${UNLOCK_LEVELS} (${l}/${UNLOCK_LEVELS}), or evolve any Pokémon.`,
+			text: t('Catch {catches} Pokémon ({c}/{catches}) and level one up by {levels} ({l}/{levels}), or evolve any Pokémon.', {
+				catches: UNLOCK_CATCHES,
+				c,
+				levels: UNLOCK_LEVELS,
+				l,
+			}),
 		});
 	}
 
@@ -309,7 +330,7 @@ export class PokedexView extends ItemView {
 			const badge = cell.createDiv({ cls: 'sheiko-pokedex-badge sheiko-pokedex-badge-small is-unseen sheiko-pokedex-lock' });
 			setIcon(badge, 'lock');
 			cell.createDiv({ cls: 'sheiko-pokedex-num', text: dexLabel(p.dex) });
-			cell.createDiv({ cls: 'sheiko-pokedex-name', text: 'Locked' });
+			cell.createDiv({ cls: 'sheiko-pokedex-name', text: t('Locked') });
 			return;
 		}
 		const cell = grid.createDiv({ cls: `sheiko-pokedex-cell${seen ? ' is-caught' : ' is-unseen'}` });
@@ -323,14 +344,14 @@ export class PokedexView extends ItemView {
 		}
 		const c = data.caught[String(p.dex)];
 		const lv = data.mons[String(p.dex)]?.level ?? START_LEVEL;
-		cell.createDiv({ cls: 'sheiko-pokedex-name', text: p.name });
-		cell.createDiv({ cls: 'sheiko-pokedex-cell-level', text: `Lv ${lv}` });
+		cell.createDiv({ cls: 'sheiko-pokedex-name', text: speciesName(p) });
+		cell.createDiv({ cls: 'sheiko-pokedex-cell-level', text: t('Lv {level}', { level: lv }) });
 		renderTypes(cell, p);
 		// Current moves under the card: the last 4 learned by this level (Sheikh, 2026-10-12).
 		const moves = cell.createEl('ul', { cls: 'sheiko-pokedex-moves' });
-		for (const m of currentMoves(p, lv)) moves.createEl('li', { text: m.name });
+		for (const m of currentMoves(p, lv)) moves.createEl('li', { text: moveName(m) });
 		if (c && c.count > 1) cell.createDiv({ cls: 'sheiko-pokedex-count', text: `×${c.count}` });
-		cell.setAttr('aria-label', `${p.name}, level ${lv}, ${tierLabel(p.tier)}. Click for details.`);
+		cell.setAttr('aria-label', t('{name}, level {lv}, {tier}. Click for details.', { name: speciesName(p), lv, tier: tierLabel(p.tier) }));
 		cell.setAttr('role', 'button');
 		cell.tabIndex = 0;
 		const open = () => this.host.openDetail(p.dex);
@@ -355,11 +376,11 @@ export class PokedexView extends ItemView {
 			panel.createDiv({
 				cls: 'sheiko-pokedex-partner-empty',
 				text: hasCaught
-					? 'No partner yet. Choose one to start earning XP from your closes.'
-					: 'Catch your first Pokémon, then choose it as your partner to earn XP.',
+					? t('No partner yet. Choose one to start earning XP from your closes.')
+					: t('Catch your first Pokémon, then choose it as your partner to earn XP.'),
 			});
 			if (hasCaught) {
-				const b = panel.createEl('button', { cls: 'mod-cta', text: 'Choose partner' });
+				const b = panel.createEl('button', { cls: 'mod-cta', text: t('Choose partner') });
 				b.addEventListener('click', () => this.host.choosePartner());
 			}
 			return;
@@ -370,25 +391,27 @@ export class PokedexView extends ItemView {
 		renderBadge(art, p, true, 'hero');
 
 		const info = panel.createDiv({ cls: 'sheiko-pokedex-hero-info' });
-		info.createDiv({ cls: 'sheiko-pokedex-hero-label', text: 'Your partner' });
+		info.createDiv({ cls: 'sheiko-pokedex-hero-label', text: t('Your partner') });
 		const title = info.createDiv({ cls: 'sheiko-pokedex-hero-title' });
-		title.createSpan({ cls: 'sheiko-pokedex-hero-name', text: p.name });
-		title.createSpan({ cls: 'sheiko-pokedex-hero-level', text: `Lv ${mon.level}` });
+		title.createSpan({ cls: 'sheiko-pokedex-hero-name', text: speciesName(p) });
+		title.createSpan({ cls: 'sheiko-pokedex-hero-level', text: t('Lv {level}', { level: mon.level }) });
 		info.createDiv({ cls: `sheiko-pokedex-tier tier-${p.tier}`, text: `${dexLabel(p.dex)} · ${tierLabel(p.tier)}` });
 		renderTypes(info, p);
 		renderXpBar(info, mon.xp, xpToNext(mon.level));
 
 		const moves = info.createDiv({ cls: 'sheiko-pokedex-hero-moves' });
-		for (const m of currentMoves(p, mon.level)) moves.createSpan({ cls: 'sheiko-pokedex-hero-move', text: m.name });
+		for (const m of currentMoves(p, mon.level)) moves.createSpan({ cls: 'sheiko-pokedex-hero-move', text: moveName(m) });
 		const next = nextMove(p, mon.level);
-		const facts: string[] = [next ? `Next move: ${next.name} at Lv ${next.level}` : 'All moves learned'];
+		const facts: string[] = [
+			next ? t('Next move: {name} at Lv {level}', { name: moveName(next), level: next.level }) : t('All moves learned'),
+		];
 		facts.push(evolutionHint(p.dex, mon, data.stones, data.tradeItems, speciesUpTo(data.unlockedGen)));
 		info.createDiv({ cls: 'sheiko-pokedex-hero-facts', text: facts.join(' · ') });
 
 		const buttons = info.createDiv({ cls: 'sheiko-pokedex-hero-buttons' });
-		const details = buttons.createEl('button', { text: 'Details' });
+		const details = buttons.createEl('button', { text: t('Details') });
 		details.addEventListener('click', () => this.host.openDetail(p.dex));
-		const change = buttons.createEl('button', { text: 'Change partner' });
+		const change = buttons.createEl('button', { text: t('Change partner') });
 		change.addEventListener('click', () => this.host.choosePartner());
 
 		// 1.5.0 (#31): hover or keyboard focus on the card plays a short animation.

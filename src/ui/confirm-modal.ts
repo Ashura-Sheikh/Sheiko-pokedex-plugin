@@ -1,4 +1,5 @@
 import { App, Modal } from 'obsidian';
+import { t } from '../i18n';
 
 /**
  * "This can only be used once. Use it now?" before a Starter pack gift is used up
@@ -23,7 +24,7 @@ export class ConfirmModal extends Modal {
 		contentEl.createEl('h2', { text: this.heading });
 		contentEl.createEl('p', { text: this.message });
 		const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
-		buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+		buttons.createEl('button', { text: t('Cancel') }).addEventListener('click', () => this.close());
 		const ok = buttons.createEl('button', { cls: 'mod-cta', text: this.confirmText });
 		ok.addEventListener('click', () => {
 			this.answered = true;

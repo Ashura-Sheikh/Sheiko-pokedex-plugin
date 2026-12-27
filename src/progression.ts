@@ -5,6 +5,7 @@
 import { SPECIES } from './data/pokedex';
 import { stonesUpTo } from './gens';
 import { Move, Species, StoneKind, TRADE_ITEM_KINDS, TradeItemKind } from './species';
+import { joinNames, moveName, speciesName, stoneLabel, t, tradeItemLabel } from './i18n';
 
 export const START_LEVEL = 5;
 export const MAX_LEVEL = 100;
@@ -137,16 +138,16 @@ export function evolutionHint(dex: number, mon: Mon, stones: Stones, items: Trad
 		if (e?.trigger === 'level' && e.minLevel !== null) {
 			parts.push(
 				mon.level >= e.minLevel
-					? `Ready to evolve into ${s.name}`
-					: `Evolves into ${s.name} at Lv ${e.minLevel}`,
+					? t('Ready to evolve into {name}', { name: speciesName(s) })
+					: t('Evolves into {name} at Lv {level}', { name: speciesName(s), level: e.minLevel }),
 			);
 		} else if (e?.stone) {
-			parts.push(`${STONE_LABELS[e.stone]} → ${s.name} (have ${stones[e.stone]})`);
+			parts.push(t('{item} → {name} (have {count})', { item: stoneLabel(e.stone), name: speciesName(s), count: stones[e.stone] }));
 		} else if (e?.item) {
-			parts.push(`${TRADE_ITEM_LABELS[e.item]} → ${s.name} (have ${items[e.item]})`);
+			parts.push(t('{item} → {name} (have {count})', { item: tradeItemLabel(e.item), name: speciesName(s), count: items[e.item] }));
 		}
 	}
-	return parts.length ? parts.join(' · ') : 'Fully evolved';
+	return parts.length ? parts.join(' · ') : t('Fully evolved');
 }
 
 // ---------- Moves (Red/Blue level-up, Sheikh 2026-10-12) ----------
@@ -174,10 +175,9 @@ export function learnedText(xp: { dex: number; fromLevel: number; toLevel: numbe
 	if (!xp || xp.toLevel <= xp.fromLevel) return '';
 	const s = speciesByDex(xp.dex);
 	if (!s) return '';
-	const names = movesLearned(s, xp.fromLevel, xp.toLevel).map((m) => m.name);
+	const names = movesLearned(s, xp.fromLevel, xp.toLevel).map((m) => moveName(m));
 	if (!names.length) return '';
-	const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]!}`;
-	return ` Learned ${list}!`;
+	return t(' Learned {list}!', { list: joinNames(names, true) });
 }
 
 const TYPE_STONE: Record<string, StoneKind> = {
@@ -212,28 +212,11 @@ export function stoneForTypes(types: readonly string[], rand: () => number, unlo
 	return kinds[Math.floor(rand() * kinds.length)]!;
 }
 
-export const STONE_LABELS: Record<StoneKind, string> = {
-	fire: 'Fire Stone',
-	water: 'Water Stone',
-	thunder: 'Thunder Stone',
-	leaf: 'Leaf Stone',
-	moon: 'Moon Stone',
-	trade: 'Trade Stone',
-	sun: 'Sun Stone',
-};
-
 /** What an evolution uses up (2.0.0): a stone or a Trade Item. */
 export type EvolveUse = { stone: StoneKind } | { item: TradeItemKind };
 
 export function useLabel(use: EvolveUse): string {
-	return 'stone' in use ? STONE_LABELS[use.stone] : TRADE_ITEM_LABELS[use.item];
+	return 'stone' in use ? stoneLabel(use.stone) : tradeItemLabel(use.item);
 }
 
-export const TRADE_ITEM_LABELS: Record<TradeItemKind, string> = {
-	'kings-rock': "King's Rock",
-	'metal-coat': 'Metal Coat',
-	'dragon-scale': 'Dragon Scale',
-	'up-grade': 'Up-Grade',
-	friendship: 'Friendship Charm',
-	general: 'Trade Item',
-};
+

@@ -56,8 +56,11 @@ import {
 import { STONE_KINDS, StoneKind, TRADE_ITEM_KINDS, TradeItemKind } from './species';
 import { AnimMode, parseAnimMode } from './partner-anim';
 import { DEFAULT_STATUS_BAR_MODE, StatusBarMode, parseStatusBarMode } from './statusbar-anim';
+import { Language, parseLanguage, t } from './i18n';
 
 export interface Settings {
+	/** Interface and Pokémon-name language: Automatic (follow Obsidian), English or Chinese. */
+	language: Language;
 	/** Catches per day. Closes after the limit is reached earn nothing and never pay out later. */
 	dailyCap: number;
 	showRewardWindow: boolean;
@@ -94,6 +97,7 @@ export const DEFAULT_CONTEXT_TYPES = [
 export const OLD_DEFAULT_DAILY_CAP = 3;
 
 export const DEFAULT_SETTINGS: Settings = {
+	language: 'auto',
 	/** 5 since 1.4.0 (Sheikh, 2026-10-25, #39); was 3. */
 	dailyCap: 5,
 	showRewardWindow: true,
@@ -270,6 +274,8 @@ export function normalizeData(raw: unknown, now: Date): PokedexData {
 	const installedAt = typeof raw.installedAt === 'string' ? raw.installedAt : base.installedAt;
 	const savedSettings = isRecord(raw.settings) ? (raw.settings as Partial<Settings>) : {};
 	const settings: Settings = { ...DEFAULT_SETTINGS, ...savedSettings };
+	// Language: missing (data from 2.1.0 or earlier) or unknown → Automatic.
+	settings.language = parseLanguage(savedSettings.language);
 	// 1.5.0 (#31): missing (data from 1.4.0 or earlier) or unknown → Calm.
 	settings.partnerAnimation = parseAnimMode(savedSettings.partnerAnimation);
 	// 2.1.0 (#53): missing (data from 2.0.0 or earlier) or unknown → Animated.
@@ -714,10 +720,10 @@ export type StarterResult = { ok: true; data: PokedexData; xp?: XpGain } | { ok:
 /** What's left, for settings: "stones · 1 Pokémon · XP 2 of 3", or "nothing, all used". */
 export function starterSummary(p: StarterPack): string {
 	const parts: string[] = [];
-	if (p.stones) parts.push('stones');
-	if (p.pokemon) parts.push('1 Pokémon');
-	if (p.xpLeft > 0) parts.push(`XP ${p.xpLeft} of ${STARTER_XP_USES}`);
-	return parts.length ? parts.join(' · ') : 'nothing, all used';
+	if (p.stones) parts.push(t('stones'));
+	if (p.pokemon) parts.push(t('1 Pokémon'));
+	if (p.xpLeft > 0) parts.push(t('XP {left} of {total}', { left: p.xpLeft, total: STARTER_XP_USES }));
+	return parts.length ? parts.join(' · ') : t('nothing, all used');
 }
 
 /**
@@ -725,8 +731,8 @@ export function starterSummary(p: StarterPack): string {
  * itself when none were used. Now: "Uses 1 of the 3 you have left…", or "This is your last one…".
  */
 export function starterXpConfirmText(left: number): string {
-	const which = left <= 1 ? 'This is your last one.' : `Uses 1 of the ${left} you have left.`;
-	return `${which} Each can only be used once. Use it now?`;
+	const which = left <= 1 ? t('This is your last one.') : t('Uses 1 of the {left} you have left.', { left });
+	return t('{which} Each can only be used once. Use it now?', { which });
 }
 
 /** Dex numbers the Starter pack can add: every Gen 1 species not caught yet (unchanged in 2.0.0). */
