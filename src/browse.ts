@@ -12,6 +12,7 @@ import { ALL_SPECIES } from './gens';
 import { START_LEVEL } from './progression';
 import type { Species, Tier } from './species';
 import type { PokedexData } from './store';
+import { speciesName } from './i18n';
 
 /** All (the default, Sheikh 2026-10-15), only caught, or only unseen (locked cards included). */
 export type Scope = 'all' | 'caught' | 'uncaught';
@@ -99,8 +100,8 @@ export function browse(data: BrowseData, c: BrowseControls, all: readonly Specie
 			if (dexQuery !== null) {
 				// A number is already shown on every card, so it may match an unseen one.
 				if (p.dex !== dexQuery) continue;
-			} else if (!seen || !p.name.toLowerCase().includes(query)) {
-				// Names are searched on caught Pokémon only; unseen cards are hidden.
+			} else if (!seen || !(p.name.toLowerCase().includes(query) || speciesName(p).toLowerCase().includes(query))) {
+				// Names are searched on caught Pokémon only (English or the current language); unseen cards are hidden.
 				continue;
 			}
 		}
@@ -121,7 +122,10 @@ export function browse(data: BrowseData, c: BrowseControls, all: readonly Specie
  */
 function sortCells(cells: BrowseCell[], sort: SortKey, data: BrowseData, all: readonly Species[]): void {
 	if (sort === 'number') return; // already in dex order
-	const name = (dex: number) => all.find((p) => p.dex === dex)?.name ?? '';
+	const name = (dex: number) => {
+		const p = all.find((x) => x.dex === dex);
+		return p ? speciesName(p) : '';
+	};
 	const level = (dex: number) => data.mons[String(dex)]?.level ?? START_LEVEL;
 	const count = (dex: number) => data.caught[String(dex)]?.count ?? 0;
 	const added = (dex: number) => {

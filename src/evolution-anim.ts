@@ -7,6 +7,8 @@
 //   - then the new Pokémon in colour. B is read every frame of every pause.
 // Pure: no DOM, no timers. The window (ui/evolution-scene-modal.ts) plays it.
 
+import { t } from './i18n';
+
 /** Game Boy frame rate: about 59.73 frames a second. */
 export const GB_FRAME_MS = 1000 / 59.7275;
 
@@ -111,7 +113,8 @@ export function toDmg(pixels: Uint8ClampedArray, silhouette: boolean): void {
 
 /** Red/Blue's lines, names in capitals as the game shows them (data/text/text_3.asm). */
 export const evolutionText = {
-	start: (from: string) => `What? ${from.toUpperCase()}\nis evolving!`,
-	done: (from: string, to: string) => `${from.toUpperCase()} evolved\ninto ${to.toUpperCase()}!`,
-	stopped: (from: string) => `Huh? ${from.toUpperCase()}\nstopped evolving!`,
+	start: (from: string) => t('What? {name}\nis evolving!', { name: from.toUpperCase() }),
+	done: (from: string, to: string) =>
+		t('{from} evolved\ninto {to}!', { from: from.toUpperCase(), to: to.toUpperCase() }),
+	stopped: (from: string) => t('Huh? {name}\nstopped evolving!', { name: from.toUpperCase() }),
 };

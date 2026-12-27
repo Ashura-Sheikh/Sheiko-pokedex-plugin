@@ -1,6 +1,7 @@
 import { App, Modal } from 'obsidian';
 import { Species } from '../species';
 import { EvolveUse, useLabel } from '../progression';
+import { speciesName, t } from '../i18n';
 import { dexLabel, renderBadge, renderTypes } from './art';
 
 /**
@@ -28,19 +29,21 @@ export class EvolveModal extends Modal {
 		row.createDiv({ cls: 'sheiko-pokedex-evolve-arrow', text: '→' });
 		renderBadge(row, this.to, true, 'large');
 		contentEl.createEl('h2', {
-			text: this.use ? `Use a ${useLabel(this.use)} on ${this.from.name}?` : `What? ${this.from.name} is evolving!`,
+			text: this.use
+				? t('Use a {item} on {name}?', { item: useLabel(this.use), name: speciesName(this.from) })
+				: t('What? {name} is evolving!', { name: speciesName(this.from) }),
 		});
-		contentEl.createEl('p', { cls: 'sheiko-pokedex-tier', text: `${this.to.name} ${dexLabel(this.to.dex)}` });
+		contentEl.createEl('p', { cls: 'sheiko-pokedex-tier', text: `${speciesName(this.to)} ${dexLabel(this.to.dex)}` });
 		renderTypes(contentEl, this.to);
 		contentEl.createEl('p', {
 			cls: 'sheiko-pokedex-why',
 			text: this.use
-				? `The ${'stone' in this.use ? 'stone' : 'item'} is used up. Both forms stay in your Pokedex.`
-				: 'Cancel to stay as you are. You will be asked again at the next level. Both forms stay in your Pokedex.',
+				? t('The {kind} is used up. Both forms stay in your Pokedex.', { kind: 'stone' in this.use ? t('stone') : t('item') })
+				: t('Cancel to stay as you are. You will be asked again at the next level. Both forms stay in your Pokedex.'),
 		});
 		const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
-		buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.decide(false));
-		const ok = buttons.createEl('button', { cls: 'mod-cta', text: 'Evolve' });
+		buttons.createEl('button', { text: t('Cancel') }).addEventListener('click', () => this.decide(false));
+		const ok = buttons.createEl('button', { cls: 'mod-cta', text: t('Evolve') });
 		ok.addEventListener('click', () => this.decide(true));
 		window.setTimeout(() => ok.focus(), 0);
 	}

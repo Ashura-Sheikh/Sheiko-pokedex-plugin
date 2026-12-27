@@ -22,3 +22,8 @@ export class TFile extends TAbstractFile {
 export function normalizePath(path: string): string {
 	return path.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/|\/$/g, '');
 }
+
+/** Obsidian's UI language; tests run in English unless a test sets the plugin language explicitly. */
+export function getLanguage(): string {
+	return 'en';
+}

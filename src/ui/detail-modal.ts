@@ -12,7 +12,8 @@ import {
 	xpToNext,
 } from '../progression';
 import { Species } from '../species';
-import { dexLabel, renderBadge, renderTypes, tierLabel, titleCase } from './art';
+import { moveName, speciesName, t, typeName } from '../i18n';
+import { dexLabel, renderBadge, renderTypes, tierLabel } from './art';
 
 export interface DetailActions {
 	makePartner(dex: number): void;
@@ -46,35 +47,50 @@ export class DetailModal extends Modal {
 
 		contentEl.addClass('sheiko-pokedex-reward');
 		renderBadge(contentEl, s, true, 'large');
-		contentEl.createEl('h2', { text: s.name });
+		contentEl.createEl('h2', { text: speciesName(s) });
 		contentEl.createEl('p', { cls: `sheiko-pokedex-tier tier-${s.tier}`, text: `${dexLabel(s.dex)} · ${tierLabel(s.tier)}` });
 		renderTypes(contentEl, s);
 
 		const lv = contentEl.createDiv({ cls: 'sheiko-pokedex-level' });
-		lv.createSpan({ text: `Lv ${mon.level}` });
+		lv.createSpan({ text: t('Lv {level}', { level: mon.level }) });
 		renderXpBar(lv, mon.xp, xpToNext(mon.level));
 
 		// Full level-up list (Red/Blue for #1–151, X/Y for #152+): the 4 it knows now, ones it has outgrown, the next one, and later ones.
 		const known = new Set(currentMoves(s, mon.level).map((m) => m.name));
 		const next = nextMove(s, mon.level);
-		contentEl.createEl('h4', { cls: 'sheiko-pokedex-moves-head', text: next ? `Moves · next: ${next.name} at Lv ${next.level}` : 'Moves · all learned' });
+		contentEl.createEl('h4', {
+			cls: 'sheiko-pokedex-moves-head',
+			text: next
+				? t('Moves · next: {name} at Lv {level}', { name: moveName(next), level: next.level })
+				: t('Moves · all learned'),
+		});
 		const list = contentEl.createEl('ul', { cls: 'sheiko-pokedex-movelist' });
 		for (const m of s.moves) {
 			const state = known.has(m.name) ? 'is-known' : m.level <= mon.level ? 'is-forgotten' : m === next ? 'is-next' : 'is-later';
 			const li = list.createEl('li', { cls: state });
-			li.createSpan({ cls: 'sheiko-pokedex-move-level', text: m.level === 1 ? 'Start' : `Lv ${m.level}` });
-			li.createSpan({ cls: 'sheiko-pokedex-move-name', text: m.name });
-			li.createSpan({ cls: 'sheiko-pokedex-move-type', text: titleCase(m.type) });
+			li.createSpan({ cls: 'sheiko-pokedex-move-level', text: m.level === 1 ? t('Start') : t('Lv {level}', { level: m.level }) });
+			li.createSpan({ cls: 'sheiko-pokedex-move-name', text: moveName(m) });
+			li.createSpan({ cls: 'sheiko-pokedex-move-type', text: typeName(m.type) });
 			li.setAttr(
 				'aria-label',
-				state === 'is-known' ? 'Knows this move' : state === 'is-forgotten' ? 'Learned earlier, replaced by a newer move' : state === 'is-next' ? 'Next move' : 'Learned later',
+				state === 'is-known'
+					? t('Knows this move')
+					: state === 'is-forgotten'
+						? t('Learned earlier, replaced by a newer move')
+						: state === 'is-next'
+							? t('Next move')
+							: t('Learned later'),
 			);
 		}
 
 		const first = new Date(caught.firstAt).toLocaleDateString();
 		contentEl.createEl('p', {
 			cls: 'sheiko-pokedex-why',
-			text: `Caught ${caught.count}× · first on ${first}${isPartner ? ' · your partner' : ''}`,
+			text: t('Caught {count}× · first on {date}{partner}', {
+				count: caught.count,
+				date: first,
+				partner: isPartner ? t(' · your partner') : '',
+			}),
 		});
 
 		const buttons = contentEl.createDiv({ cls: 'modal-button-container' });
@@ -94,17 +110,17 @@ export class DetailModal extends Modal {
 		];
 		for (const opt of options) {
 			const label = useLabel(opt.use);
-			const b = buttons.createEl('button', { text: `${label} → ${opt.to.name} (${opt.held})` });
+			const b = buttons.createEl('button', { text: `${label} → ${speciesName(opt.to)} (${opt.held})` });
 			if (!opt.have) {
 				b.disabled = true;
-				b.setAttr('aria-label', `No ${label} yet`);
+				b.setAttr('aria-label', t('No {item} yet', { item: label }));
 			}
 			b.addEventListener('click', () => {
 				this.close();
 				this.actions.useItem(this.dex, opt.to.dex, opt.use);
 			});
 		}
-		const partner = buttons.createEl('button', { cls: 'mod-cta', text: isPartner ? 'Partner' : 'Make partner' });
+		const partner = buttons.createEl('button', { cls: 'mod-cta', text: isPartner ? t('Partner') : t('Make partner') });
 		partner.disabled = isPartner;
 		partner.addEventListener('click', () => {
 			this.close();
@@ -122,5 +138,5 @@ export function renderXpBar(parent: HTMLElement, xp: number, needed: number): vo
 	const bar = wrap.createDiv({ cls: 'sheiko-pokedex-xp-bar' });
 	const fill = bar.createDiv({ cls: 'sheiko-pokedex-xp-fill' });
 	fill.style.setProperty('width', `${Math.min(100, Math.round((xp / Math.max(1, needed)) * 100))}%`);
-	wrap.createSpan({ cls: 'sheiko-pokedex-xp-text', text: `${xp} / ${needed} XP` });
+	wrap.createSpan({ cls: 'sheiko-pokedex-xp-text', text: t('{xp} / {needed} XP', { xp, needed }) });
 }

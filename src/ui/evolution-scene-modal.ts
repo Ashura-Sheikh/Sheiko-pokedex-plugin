@@ -12,6 +12,7 @@ import {
 	play,
 	toDmg,
 } from '../evolution-anim';
+import { speciesName, t } from '../i18n';
 import { spriteFor } from './art';
 
 const PX = 96;
@@ -93,11 +94,11 @@ export class EvolutionSceneModal extends Modal {
 		};
 		this.layers = { old: mk('old'), new: mk('new') };
 		this.textEl = screen.createDiv({ cls: 'sheiko-pokedex-gb-text' });
-		this.textEl.setText(evolutionText.start(this.from.name));
+		this.textEl.setText(evolutionText.start(speciesName(this.from)));
 		this.buttons = contentEl.createDiv({ cls: 'modal-button-container' });
 		if (this.opts.cancellable) {
-			contentEl.createDiv({ cls: 'sheiko-pokedex-gb-hint', text: 'Press B (or Stop) to stop the evolution.' });
-			const stop = this.buttons.createEl('button', { text: 'Stop' });
+			contentEl.createDiv({ cls: 'sheiko-pokedex-gb-hint', text: t('Press B (or Stop) to stop the evolution.') });
+			const stop = this.buttons.createEl('button', { text: t('Stop') });
 			stop.addEventListener('click', () => (this.cancel = true));
 			this.scope.register([], 'b', () => {
 				this.cancel = true;
@@ -161,7 +162,9 @@ export class EvolutionSceneModal extends Modal {
 		this.draw(pic, false);
 		this.showOnly(pic);
 		this.textEl?.setText(
-			outcome === 'evolved' ? evolutionText.done(this.from.name, this.to.name) : evolutionText.stopped(this.from.name),
+			outcome === 'evolved'
+				? evolutionText.done(speciesName(this.from), speciesName(this.to))
+				: evolutionText.stopped(speciesName(this.from)),
 		);
 		this.contentEl.querySelector('.sheiko-pokedex-gb-hint')?.remove();
 		if (this.buttons) {
