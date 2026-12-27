@@ -1,5 +1,7 @@
 # Sheiko Pokedex
 
+【English | [简体中文](README.zh-CN.md)】
+
 An Obsidian plugin that turns finishing tasks into catching Pokémon. Close tasks in [TaskNotes](https://github.com/callumalpass/tasknotes) and catch a random Pokémon every 4–7 closes; the more you close in a day, the better your odds. Pick a partner, level it up from your work, evolve it, and fill your Pokedex. Gen 1 is open from the start; **Gen 2 unlocks as you play**.
 
 ![The Pokedex view: the partner card (Caterpie, Lv 11, XP bar, moves) above the counts, stones and a grid of caught Pokémon and ??? cards, all drawn as placeholder badges](docs/images/pokedex-view.png)
